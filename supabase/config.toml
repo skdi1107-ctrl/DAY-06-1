@@ -1,0 +1,2 @@
+[functions.find-ingredients]
+verify_jwt = false

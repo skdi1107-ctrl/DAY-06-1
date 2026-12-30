@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F8F7">
+<title>냉장고 레시피</title>
+<style>
+  :root {
+    --bg: #F4F8F7;
+    --shelf: #DCE8E5;
+    --edge: #B4CAC4;
+    --ink: #16302B;
+    --muted: #4C645F;
+    --green: #1F7A5C;
+    --note: #FFE08A;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.55 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .app {
+    max-width: 480px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+  }
+  .name { margin: 0 0 20px; font-size: 16px; font-weight: 700; color: var(--green); }
+  main { flex: 1; display: flex; flex-direction: column; }
+  section { flex: 1; display: flex; flex-direction: column; }
+  h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.3; letter-spacing: -0.02em; }
+  h1:focus { outline: none; }
+  p { margin: 0; }
+  .lead { color: var(--muted); }
+  .bottom { margin-top: auto; padding-top: 24px; display: grid; gap: 10px; }
+
+  button, .pick {
+    min-height: 52px;
+    padding: 12px 18px;
+    border: 1.5px solid var(--green);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--green);
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+  .primary { background: var(--green); color: #fff; }
+  .plain { border-color: transparent; background: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible, .pick:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .pick { display: block; position: relative; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+
+  .photo { width: 100%; max-height: 46vh; object-fit: cover; border-radius: 16px; background: var(--shelf); display: block; }
+  .small { margin-top: 20px; font-size: 16px; color: var(--muted); }
+  .notice { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--note); }
+
+  .fridge { margin-top: 24px; padding: 0 16px; border: 2px solid var(--edge); border-radius: 20px; background: #fff; }
+  .fridge div { height: 76px; border-bottom: 3px solid var(--shelf); display: flex; align-items: flex-end; gap: 12px; font-size: 38px; line-height: 1.2; }
+  .fridge div:last-child { border-bottom: 0; }
+
+  .bar { height: 6px; margin-top: 16px; border-radius: 3px; background: var(--shelf); overflow: hidden; }
+  .bar i { display: block; width: 35%; height: 100%; border-radius: 3px; background: var(--green); animation: slide 1.4s ease-in-out infinite alternate; }
+  @keyframes slide { to { transform: translateX(186%); } }
+  @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; } }
+
+  .chips { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips li { display: flex; align-items: center; max-width: 100%; padding-left: 16px; border-radius: 26px; background: #fff; box-shadow: 0 2px 0 var(--edge), 0 0 0 1.5px var(--edge); font-weight: 600; }
+  .chips button { flex: none; width: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; font-weight: 400; }
+  .empty { margin-top: 20px; padding: 24px 16px; border: 2px dashed var(--edge); border-radius: 16px; text-align: center; color: var(--muted); }
+
+  form { margin-top: 24px; }
+  form label { display: block; margin-bottom: 6px; font-weight: 700; }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--edge); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
+  .row button { flex: none; }
+  .hint { min-height: 26px; margin-top: 6px; font-size: 16px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="name">냉장고 레시피</p>
+  <main>
+    <section id="view-photo">
+      <h1 tabindex="-1">냉장고 안을 찍어 주세요</h1>
+      <p class="lead">사진에서 재료를 찾아 목록으로 만들어 드려요.</p>
+      <div class="fridge" aria-hidden="true"><div>🥛🥚🧀</div><div>🥬🍅🥕🧅</div></div>
+      <p class="notice" id="photo-error" role="alert" hidden></p>
+      <p class="small">사진은 이 앱에 저장하지 않아요. 재료를 찾으려고 외부 AI 서비스로 보내니, 얼굴이나 개인정보가 보이지 않게 찍어 주세요.</p>
+      <div class="bottom">
+        <label class="pick primary">사진 찍기<input type="file" accept="image/*" capture="environment"></label>
+        <label class="pick">앨범에서 고르기<input type="file" accept="image/*"></label>
+        <button class="plain" id="manual" type="button">사진 없이 직접 입력</button>
+      </div>
+    </section>
+
+    <section id="view-work" hidden>
+      <h1 tabindex="-1" id="work-title">재료를 찾고 있어요</h1>
+      <p class="lead" id="work-text"></p>
+      <div class="bar" id="work-bar"><i></i></div>
+      <img class="photo" id="preview" alt="고른 냉장고 사진" style="margin-top:20px">
+      <div class="bottom" id="work-actions" hidden>
+        <button class="primary" id="retry" type="button">다시 시도</button>
+        <button id="other" type="button">다른 사진 고르기</button>
+        <button class="plain" id="skip" type="button">직접 입력</button>
+      </div>
+    </section>
+
+    <section id="view-list" hidden>
+      <h1 tabindex="-1" id="list-title"></h1>
+      <p class="lead" id="list-text"></p>
+      <ul class="chips" id="chips"></ul>
+      <p class="empty" id="empty" hidden>아직 재료가 없어요. 아래에서 더해 주세요.</p>
+      <form id="add">
+        <label for="new-item">빠진 재료 더하기</label>
+        <div class="row">
+          <input id="new-item" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="예: 두부">
+          <button type="submit">더하기</button>
+        </div>
+        <p class="hint" id="hint" role="status"></p>
+      </form>
+      <div class="bottom">
+        <button id="more" type="button">사진 더 찍기</button>
+        <button class="plain" id="reset" type="button">처음부터 다시</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const FIND_URL = "https://ozrbfeychqbvaciclmqw.supabase.co/functions/v1/find-ingredients";
+const MAX_SIDE = 1024;
+const REQUEST_TIMEOUT = 130000;
+
+const $ = (id) => document.getElementById(id);
+let ingredients = [];
+let photo = null; // 줄인 사진. 실패하면 다시 시도할 때 쓴다.
+let busy = false;
+
+function show(view) {
+  for (const v of ["photo", "work", "list"]) $("view-" + v).hidden = v !== view;
+  scrollTo(0, 0);
+  $("view-" + view).querySelector("h1").focus({ preventScroll: true });
+}
+
+function showPhotoError(message) {
+  $("photo-error").textContent = message;
+  $("photo-error").hidden = !message;
+}
+
+const clean = (name) => name.trim().replace(/\s+/g, " ");
+const keyOf = (name) => clean(name).replace(/\s/g, "").toLowerCase();
+
+function addIngredient(raw) {
+  const name = clean(raw);
+  if (!name) return "empty";
+  if (ingredients.some((i) => keyOf(i) === keyOf(name))) return "duplicate";
+  ingredients.push(name);
+  return "added";
+}
+
+function renderList() {
+  $("chips").replaceChildren(...ingredients.map((name, index) => {
+    const li = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", name + " 빼기");
+    remove.onclick = () => {
+      ingredients.splice(index, 1);
+      renderList();
+      $("hint").textContent = name + " 뺐어요.";
+      const buttons = $("chips").querySelectorAll("button");
+      (buttons[Math.min(index, buttons.length - 1)] || $("new-item")).focus();
+    };
+    li.append(name, remove);
+    return li;
+  }));
+  $("empty").hidden = ingredients.length > 0;
+}
+
+function openList(title, text) {
+  $("list-title").textContent = title;
+  $("list-text").textContent = text;
+  $("hint").textContent = "";
+  renderList();
+  show("list");
+}
+
+function openManual() {
+  openList("재료를 적어 주세요", "냉장고에 있는 재료를 하나씩 더해 주세요.");
+}
+
+// 긴 변을 1024px로 줄인 JPEG로 바꾼다.
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function requestIngredients(image) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), REQUEST_TIMEOUT);
+  try {
+    const res = await fetch(FIND_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image }),
+      signal: stop.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && Array.isArray(data?.ingredients)) return { ingredients: data.ingredients };
+    return { error: data?.code && data.message ? data.message : "재료를 찾지 못하고 멈췄어요. 다시 시도해 주세요." };
+  } catch {
+    return {
+      error: stop.signal.aborted
+        ? "시간이 너무 오래 걸려서 멈췄어요. 다시 시도해 주세요."
+        : "인터넷 연결을 확인하고 다시 시도해 주세요.",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function findIngredients() {
+  if (busy) return;
+  busy = true;
+  $("preview").src = photo;
+  $("work-title").textContent = "재료를 찾고 있어요";
+  $("work-text").textContent = "길면 1~2분 걸릴 수 있어요. 화면을 닫지 말아 주세요.";
+  $("work-bar").hidden = false;
+  $("work-actions").hidden = true;
+  show("work");
+
+  const result = await requestIngredients(photo);
+  busy = false;
+
+  if (result.error) {
+    $("work-title").textContent = "재료를 찾지 못했어요";
+    $("work-text").textContent = result.error;
+    $("work-bar").hidden = true;
+    $("work-actions").hidden = false;
+    $("work-title").focus();
+    return;
+  }
+  photo = null;
+  if (result.ingredients.length === 0) {
+    openList("재료가 보이지 않아요", "사진을 다시 찍거나 재료를 직접 더해 주세요.");
+    return;
+  }
+  result.ingredients.forEach(addIngredient);
+  openList("이 재료가 있네요", "틀린 재료는 빼고, 빠진 재료는 더해 주세요.");
+}
+
+for (const input of document.querySelectorAll("input[type=file]")) {
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    input.value = ""; // 같은 사진을 다시 골라도 동작하게
+    if (!file || busy) return;
+    showPhotoError("");
+    try {
+      photo = await shrink(file);
+    } catch {
+      showPhotoError("이 사진은 열 수 없어요. 다른 사진을 골라 주세요.");
+      return;
+    }
+    findIngredients();
+  });
+}
+
+$("manual").onclick = openManual;
+$("skip").onclick = openManual;
+$("retry").onclick = findIngredients;
+$("other").onclick = () => show("photo");
+$("more").onclick = () => show("photo");
+$("reset").onclick = () => {
+  ingredients = [];
+  showPhotoError("");
+  show("photo");
+};
+
+$("add").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = $("new-item");
+  const name = clean(input.value);
+  const result = addIngredient(name);
+  if (result === "empty") $("hint").textContent = "재료 이름을 적어 주세요.";
+  if (result === "duplicate") $("hint").textContent = name + " 이미 있어요.";
+  if (result === "added") {
+    input.value = "";
+    renderList();
+    $("hint").textContent = name + " 더했어요.";
+  }
+  input.focus();
+});
+</script>
+</body>
+</html>
