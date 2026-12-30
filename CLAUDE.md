@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-냉장고 사진으로 레시피를 추천하는 휴대폰용 웹앱. 3단계(프로필·저장)까지 만들었다. Vercel에 배포했다: https://day-06-1-seven.vercel.app 남은 것은 실제 휴대폰 확인이다(`STEPS.md`의 빈 칸).
+냉장고 사진으로 레시피를 추천하는 휴대폰용 웹앱. 3단계(프로필·저장)까지 만들었다. Vercel에 배포했다: https://cookfridge.vercel.app 남은 것은 실제 휴대폰 확인이다(`STEPS.md`의 빈 칸).
 
 - `PRD.md`: 기능, 표, 권한, 디자인, 완성 기준. `(제안)` 표시는 사용자가 직접 요청한 것이 아니라 Claude가 정한 내용이다.
 - `STEPS.md`: 재료 찾기 → 레시피 추천 → 프로필·저장 3단계. 단계의 확인 항목을 모두 통과한 뒤 다음 단계로 넘어간다.
@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 빌드, 린트, 자동 테스트가 없다. npm을 쓰지 않기로 했으므로 `package.json`이나 빌드 도구를 추가하지 않는다. 확인은 `STEPS.md`의 단계별 확인 항목으로 한다.
 
 - 화면: `index.html`을 브라우저로 바로 열거나, `.claude/launch.json`의 `fridge`로 `http://localhost:4173`에 띄운다.
-- 화면 배포: `main`에 push하면 Vercel 프로젝트 `day-06-1`이 자동으로 배포한다. 로그인 없이 열리는 주소는 `day-06-1-seven.vercel.app`뿐이고, 나머지 `*-skdi1107-ctrl.vercel.app` 주소는 Vercel 로그인을 요구한다. 문서와 `supabase/`는 `.vercelignore`로 빼 둔다. 새 문서나 폴더를 더하면 공개해도 되는지 보고 여기에도 더한다.
+- 화면 배포: `main`에 push하면 Vercel 프로젝트 `day-06-1`이 자동으로 배포한다. 로그인 없이 열리는 주소는 `cookfridge.vercel.app`(대표)과 `day-06-1-seven.vercel.app`이고, 나머지 `*-skdi1107-ctrl.vercel.app` 주소는 Vercel 로그인을 요구한다. 문서와 `supabase/`는 `.vercelignore`로 빼 둔다. 새 문서나 폴더를 더하면 공개해도 되는지 보고 여기에도 더한다.
 - 표 바꾸기: `supabase/migrations/`의 파일과 Supabase에 적용한 마이그레이션을 항상 같게 둔다.
 - 함수 배포: Supabase 프로젝트 `ozrbfeychqbvaciclmqw`에 `verify_jwt`를 끄고 배포한다. 저장소의 코드와 배포된 코드를 항상 같게 둔다.
 - 함수를 터미널에서 시험할 때 Windows의 `curl -d`에 한글을 직접 쓰면 깨진다. 화면에서 시험하거나 UTF-8 파일을 `--data-binary @파일`로 보낸다.
