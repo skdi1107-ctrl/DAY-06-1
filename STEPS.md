@@ -11,7 +11,7 @@
 - [ ] 그 프로젝트의 Secrets에 `OPENROUTER_API_KEY`가 있는지 이름만 확인한다.
 
 **만들 것**
-- [ ] Edge Function `find-ingredients`를 만들어 배포한다(`verify_jwt` 끔, 모델 `openrouter/free`).
+- [ ] Edge Function `find-ingredients`를 만들어 배포한다(`verify_jwt` 끔, 모델은 PRD 4번의 3개를 순서대로).
 - [ ] `index.html`에 기본 디자인과 사진 찍기·고르기 화면을 만든다.
 - [ ] 사진을 줄여서 함수로 보낸다.
 - [ ] 찾은 재료를 칩으로 보여주고 빼기·더하기를 넣는다.
@@ -28,7 +28,7 @@
 **끝나면 되는 것:** 고친 재료로 레시피 3개를 받는다.
 
 **만들 것**
-- [ ] Edge Function `suggest-recipes`를 만들어 배포한다(`verify_jwt` 끔, 모델 `openrouter/free`).
+- [ ] Edge Function `suggest-recipes`를 만들어 배포한다(`verify_jwt` 끔, 모델은 PRD 4번의 3개를 순서대로).
 - [ ] AI 답이 정해진 모양이고 레시피가 3개인지 검사한다. 틀리면 한 번 다시 시도한다.
 - [ ] 레시피 카드 3장과 펼쳐 보는 상세 내용을 만든다.
 - [ ] "더 필요한 재료" 표시와 알레르기·재료 상태 확인 문구를 넣는다.

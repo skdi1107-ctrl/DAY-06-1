@@ -27,8 +27,8 @@ HTML, CSS, JavaScript는 모두 `index.html` 하나에 둔다.
 ## 꼭 지킬 결정
 
 - AI 키는 Supabase Secrets의 `OPENROUTER_API_KEY`에서 Edge Function만 읽는다. `index.html`에는 Supabase 주소와 publishable key만 넣는다.
-- 두 함수 모두 `verify_jwt`를 끄고, 모델은 `openrouter/free`를 쓴다.
-- `openrouter/free`는 부를 때마다 무료 모델을 무작위로 고른다. 답의 모양이 매번 다를 수 있으니 함수에서 JSON을 검사하고, 틀리면 한 번만 다시 시도한다. 무료 한도(크레딧 구매가 없으면 하루 50번)가 있으므로 테스트 호출도 아낀다.
+- 두 함수 모두 `verify_jwt`를 끄고, 모델은 OpenRouter `models` 목록에 `nvidia/nemotron-3.5-super-vl:free` → `google/gemma-4-26b-a4b-it:free` → `google/gemma-4-31b-it:free` 순서로 넣는다. 요금이 나오지 않게 `:free` 모델만 쓴다.
+- 목록에서 `structured_outputs`를 지원하는 것은 nemotron뿐이고 gemma 2개는 `response_format`까지만 지원한다. 그래서 함수에서 JSON 모양을 직접 검사하고, 틀리면 한 번만 다시 시도한다. 무료 한도(크레딧 구매가 없으면 하루 50번)가 있으므로 테스트 호출도 아낀다.
 - 로그인 없이 `anon` 역할로 접근한다. 두 표 모두 RLS를 켜고 GRANT와 정책 **둘 다** SELECT·INSERT만 허용한다. UPDATE·DELETE는 막혀 있으므로 이것이 필요한 기능(덮어쓰는 upsert 포함)은 만들지 않는다.
 - 프로필은 이름뿐이고 이름은 중복되지 않는다. 이미 있는 이름을 넣으면 그 프로필을 연다.
 - 사진은 저장하지 않는다.
