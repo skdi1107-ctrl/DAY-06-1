@@ -1,2 +1,5 @@
 [functions.find-ingredients]
 verify_jwt = false
+
+[functions.suggest-recipes]
+verify_jwt = false

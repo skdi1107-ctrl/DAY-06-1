@@ -80,6 +80,28 @@
   .chips button { flex: none; width: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; font-weight: 400; }
   .empty { margin-top: 20px; padding: 24px 16px; border: 2px dashed var(--edge); border-radius: 16px; text-align: center; color: var(--muted); }
 
+  .cards { margin-top: 20px; display: grid; gap: 12px; }
+  .cards details { border: 1.5px solid var(--edge); border-radius: 16px; background: #fff; }
+  .cards summary { padding: 16px; border-radius: 14px; cursor: pointer; list-style: none; }
+  .cards summary::-webkit-details-marker { display: none; }
+  .cards h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.35; }
+  .cards .meta { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 16px; }
+  .cards .toggle { color: var(--green); font-weight: 700; }
+  .cards .toggle::after { content: "만드는 법 보기"; }
+  .cards details[open] .toggle::after { content: "접기"; }
+  .cards .need { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 8px; background: var(--note); font-size: 16px; }
+  .cards .body { margin: 0 16px; padding: 16px 0; border-top: 1.5px solid var(--shelf); }
+  .cards h3 { margin: 0 0 6px; font-size: 17px; }
+  .cards ul { list-style: none; margin: 0 0 20px; padding: 0; }
+  .cards ul li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--shelf); }
+  .cards ul li span:last-child { text-align: right; color: var(--muted); }
+  .cards ul.needs { padding: 4px 12px; border-radius: 12px; background: var(--note); }
+  .cards ul.needs li { border: 0; }
+  .cards ul.needs li span:last-child { color: var(--ink); }
+  .cards ol { margin: 0; padding-left: 26px; }
+  .cards ol li { padding: 4px 0 4px 4px; }
+  .cards ol li::marker { font-weight: 700; color: var(--green); }
+
   form { margin-top: 24px; }
   form label { display: block; margin-bottom: 6px; font-weight: 700; }
   .row { display: flex; gap: 8px; }
@@ -114,6 +136,7 @@
         <button class="primary" id="retry" type="button">다시 시도</button>
         <button id="other" type="button">다른 사진 고르기</button>
         <button class="plain" id="skip" type="button">직접 입력</button>
+        <button id="back" type="button">재료 고치기</button>
       </div>
     </section>
 
@@ -131,25 +154,37 @@
         <p class="hint" id="hint" role="status"></p>
       </form>
       <div class="bottom">
+        <button class="primary" id="suggest" type="button">레시피 3개 추천받기</button>
         <button id="more" type="button">사진 더 찍기</button>
         <button class="plain" id="reset" type="button">처음부터 다시</button>
+      </div>
+    </section>
+
+    <section id="view-recipes" hidden>
+      <h1 tabindex="-1">이렇게 만들어 보세요</h1>
+      <p class="lead" id="recipes-text"></p>
+      <div class="cards" id="cards"></div>
+      <p class="small">AI가 만든 레시피라 틀릴 수 있어요. 알레르기와 재료 상태를 먼저 확인하고, 고기와 달걀은 속까지 익혀 주세요.</p>
+      <div class="bottom">
+        <button id="edit" type="button">재료 고치기</button>
       </div>
     </section>
   </main>
 </div>
 
 <script>
-const FIND_URL = "https://ozrbfeychqbvaciclmqw.supabase.co/functions/v1/find-ingredients";
+const FUNCTIONS_URL = "https://ozrbfeychqbvaciclmqw.supabase.co/functions/v1/";
 const MAX_SIDE = 1024;
-const REQUEST_TIMEOUT = 130000;
+const REQUEST_TIMEOUT = 145000;
 
 const $ = (id) => document.getElementById(id);
 let ingredients = [];
 let photo = null; // 줄인 사진. 실패하면 다시 시도할 때 쓴다.
 let busy = false;
+let retry = null; // 실패 화면의 "다시 시도"가 할 일
 
 function show(view) {
-  for (const v of ["photo", "work", "list"]) $("view-" + v).hidden = v !== view;
+  for (const v of ["photo", "work", "list", "recipes"]) $("view-" + v).hidden = v !== view;
   scrollTo(0, 0);
   $("view-" + view).querySelector("h1").focus({ preventScroll: true });
 }
@@ -188,6 +223,7 @@ function renderList() {
     return li;
   }));
   $("empty").hidden = ingredients.length > 0;
+  $("suggest").disabled = ingredients.length === 0;
 }
 
 function openList(title, text) {
@@ -223,19 +259,20 @@ async function shrink(file) {
   }
 }
 
-async function requestIngredients(image) {
+// Edge Function을 부른다. 성공하면 { data }, 실패하면 { error: 안내 문구 }.
+async function callFunction(name, body, failMessage) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), REQUEST_TIMEOUT);
   try {
-    const res = await fetch(FIND_URL, {
+    const res = await fetch(FUNCTIONS_URL + name, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image }),
+      body: JSON.stringify(body),
       signal: stop.signal,
     });
     const data = await res.json().catch(() => null);
-    if (res.ok && Array.isArray(data?.ingredients)) return { ingredients: data.ingredients };
-    return { error: data?.code && data.message ? data.message : "재료를 찾지 못하고 멈췄어요. 다시 시도해 주세요." };
+    if (res.ok && data) return { data };
+    return { error: data?.code && data.message ? data.message : failMessage };
   } catch {
     return {
       error: stop.signal.aborted
@@ -247,34 +284,102 @@ async function requestIngredients(image) {
   }
 }
 
+function showWorking(title, withPhoto) {
+  $("work-title").textContent = title;
+  $("work-text").textContent = "길면 1~2분 걸릴 수 있어요. 화면을 닫지 말아 주세요.";
+  $("work-bar").hidden = false;
+  $("work-actions").hidden = true;
+  $("preview").hidden = !withPhoto;
+  $("other").hidden = $("skip").hidden = !withPhoto;
+  $("back").hidden = withPhoto;
+  show("work");
+}
+
+function showFailed(title, message, again) {
+  $("work-title").textContent = title;
+  $("work-text").textContent = message;
+  $("work-bar").hidden = true;
+  $("work-actions").hidden = false;
+  retry = again;
+  $("work-title").focus();
+}
+
 async function findIngredients() {
   if (busy) return;
   busy = true;
   $("preview").src = photo;
-  $("work-title").textContent = "재료를 찾고 있어요";
-  $("work-text").textContent = "길면 1~2분 걸릴 수 있어요. 화면을 닫지 말아 주세요.";
-  $("work-bar").hidden = false;
-  $("work-actions").hidden = true;
-  show("work");
-
-  const result = await requestIngredients(photo);
+  showWorking("재료를 찾고 있어요", true);
+  const { data, error } = await callFunction("find-ingredients", { image: photo }, "재료를 찾지 못하고 멈췄어요. 다시 시도해 주세요.");
   busy = false;
 
-  if (result.error) {
-    $("work-title").textContent = "재료를 찾지 못했어요";
-    $("work-text").textContent = result.error;
-    $("work-bar").hidden = true;
-    $("work-actions").hidden = false;
-    $("work-title").focus();
+  if (error) {
+    showFailed("재료를 찾지 못했어요", error, findIngredients);
     return;
   }
   photo = null;
-  if (result.ingredients.length === 0) {
+  if (data.ingredients.length === 0) {
     openList("재료가 보이지 않아요", "사진을 다시 찍거나 재료를 직접 더해 주세요.");
     return;
   }
-  result.ingredients.forEach(addIngredient);
+  data.ingredients.forEach(addIngredient);
   openList("이 재료가 있네요", "틀린 재료는 빼고, 빠진 재료는 더해 주세요.");
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function itemList(items, className) {
+  const ul = el("ul", "", className);
+  for (const item of items) {
+    const li = el("li");
+    li.append(el("span", item.name), el("span", item.amount));
+    ul.append(li);
+  }
+  return ul;
+}
+
+function recipeCard(recipe) {
+  const needs = recipe.missing_ingredients;
+  const card = el("details");
+  const head = el("summary");
+  const meta = el("div", "", "meta");
+  meta.append(el("span", "약 " + recipe.minutes + "분"), el("span", "", "toggle"));
+  head.append(el("h2", recipe.title), el("p", recipe.summary, "lead"));
+  if (needs.length) head.append(el("span", "더 필요한 재료 " + needs.length + "개", "need"));
+  head.append(meta);
+
+  const body = el("div", "", "body");
+  body.append(el("h3", "재료 (2인분)"), itemList(recipe.ingredients));
+  if (needs.length) body.append(el("h3", "더 필요한 재료"), itemList(needs, "needs"));
+  const steps = el("ol");
+  steps.append(...recipe.steps.map((step) => el("li", step)));
+  body.append(el("h3", "만드는 순서"), steps);
+  card.append(head, body);
+  return card;
+}
+
+async function suggestRecipes() {
+  if (busy || ingredients.length === 0) return;
+  busy = true;
+  showWorking("레시피를 고르고 있어요", false);
+  const { data, error } = await callFunction("suggest-recipes", { ingredients }, "레시피를 만들지 못하고 멈췄어요. 다시 시도해 주세요.");
+  busy = false;
+
+  if (error) {
+    showFailed("레시피를 받지 못했어요", error, suggestRecipes);
+    return;
+  }
+  $("recipes-text").textContent = "있는 재료: " + ingredients.join(", ");
+  $("cards").replaceChildren(...data.recipes.map(recipeCard));
+  show("recipes");
+}
+
+function editIngredients() {
+  openList("재료를 고쳐 주세요", "고친 재료로 다시 추천받을 수 있어요.");
 }
 
 for (const input of document.querySelectorAll("input[type=file]")) {
@@ -295,7 +400,10 @@ for (const input of document.querySelectorAll("input[type=file]")) {
 
 $("manual").onclick = openManual;
 $("skip").onclick = openManual;
-$("retry").onclick = findIngredients;
+$("retry").onclick = () => retry();
+$("suggest").onclick = suggestRecipes;
+$("back").onclick = editIngredients;
+$("edit").onclick = editIngredients;
 $("other").onclick = () => show("photo");
 $("more").onclick = () => show("photo");
 $("reset").onclick = () => {
