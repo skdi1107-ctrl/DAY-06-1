@@ -34,7 +34,9 @@
     display: flex;
     flex-direction: column;
   }
-  .name { margin: 0 0 20px; font-size: 16px; font-weight: 700; color: var(--green); }
+  header { min-height: 48px; margin: -8px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .name { font-size: 16px; font-weight: 700; color: var(--green); }
+  header button { min-height: 44px; padding: 6px 14px; border-color: var(--edge); font-size: 16px; }
   main { flex: 1; display: flex; flex-direction: column; }
   section { flex: 1; display: flex; flex-direction: column; }
   h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.3; letter-spacing: -0.02em; }
@@ -81,7 +83,7 @@
   .empty { margin-top: 20px; padding: 24px 16px; border: 2px dashed var(--edge); border-radius: 16px; text-align: center; color: var(--muted); }
 
   .cards { margin-top: 20px; display: grid; gap: 12px; }
-  .cards details { border: 1.5px solid var(--edge); border-radius: 16px; background: #fff; }
+  .cards article { border: 1.5px solid var(--edge); border-radius: 16px; background: #fff; }
   .cards summary { padding: 16px; border-radius: 14px; cursor: pointer; list-style: none; }
   .cards summary::-webkit-details-marker { display: none; }
   .cards h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.35; }
@@ -91,6 +93,10 @@
   .cards details[open] .toggle::after { content: "접기"; }
   .cards .need { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 8px; background: var(--note); font-size: 16px; }
   .cards .body { margin: 0 16px; padding: 16px 0; border-top: 1.5px solid var(--shelf); }
+  .cards .save { margin: 0 16px 16px; }
+  .cards .save button { width: 100%; }
+  .cards .save button.saved { opacity: 1; border-color: transparent; background: var(--shelf); color: var(--ink); }
+  .cards .save p { margin-top: 8px; font-size: 16px; }
   .cards h3 { margin: 0 0 6px; font-size: 17px; }
   .cards ul { list-style: none; margin: 0 0 20px; padding: 0; }
   .cards ul li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--shelf); }
@@ -112,7 +118,10 @@
 </head>
 <body>
 <div class="app">
-  <p class="name">냉장고 레시피</p>
+  <header>
+    <p class="name">냉장고 레시피</p>
+    <button id="open-saved" type="button">저장한 레시피</button>
+  </header>
   <main>
     <section id="view-photo">
       <h1 tabindex="-1">냉장고 안을 찍어 주세요</h1>
@@ -169,11 +178,43 @@
         <button id="edit" type="button">재료 고치기</button>
       </div>
     </section>
+
+    <section id="view-name" hidden>
+      <h1 tabindex="-1">어떤 이름으로 저장할까요?</h1>
+      <p class="lead">전에 쓰던 이름을 넣으면 그때 저장한 레시피가 나와요.</p>
+      <form id="name-form">
+        <label for="name-input">이름</label>
+        <div class="row">
+          <input id="name-input" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="예: 감자요정">
+          <button class="primary" id="name-submit" type="submit">확인</button>
+        </div>
+        <p class="hint" id="name-hint" role="status"></p>
+      </form>
+      <p class="notice">실명 대신 별명을 써 주세요. 비밀번호가 없어서 저장한 내용은 다른 사람도 볼 수 있고, 앱에서 지울 수 없어요.</p>
+      <div class="bottom">
+        <button class="plain" id="name-cancel" type="button">돌아가기</button>
+      </div>
+    </section>
+
+    <section id="view-saved" hidden>
+      <h1 tabindex="-1">저장한 레시피</h1>
+      <p class="lead" id="saved-text" role="status"></p>
+      <div class="cards" id="saved-cards"></div>
+      <p class="empty" id="saved-empty" hidden>아직 저장한 레시피가 없어요. 추천받은 레시피에서 저장하기를 눌러 주세요.</p>
+      <p class="small">AI가 만든 레시피예요. 알레르기와 재료 상태를 먼저 확인해 주세요.</p>
+      <div class="bottom">
+        <button class="primary" id="saved-retry" type="button" hidden>다시 시도</button>
+        <button id="saved-close" type="button">돌아가기</button>
+        <button class="plain" id="change-name" type="button">다른 이름으로 바꾸기</button>
+      </div>
+    </section>
   </main>
 </div>
 
 <script>
 const FUNCTIONS_URL = "https://ozrbfeychqbvaciclmqw.supabase.co/functions/v1/";
+const TABLES_URL = "https://ozrbfeychqbvaciclmqw.supabase.co/rest/v1/";
+const PUBLIC_KEY = "sb_publishable_wGiwDfKrHtMuFcUxSfBH9Q_9ykwgdfv"; // 공개해도 되는 키. 읽기·저장만 된다.
 const MAX_SIDE = 1024;
 const REQUEST_TIMEOUT = 145000;
 
@@ -182,9 +223,14 @@ let ingredients = [];
 let photo = null; // 줄인 사진. 실패하면 다시 시도할 때 쓴다.
 let busy = false;
 let retry = null; // 실패 화면의 "다시 시도"가 할 일
+let profile = loadProfile(); // { id, name }
+let lastView = "photo"; // 이름·저장 화면에서 돌아갈 곳
+let afterName = null; // 이름을 정한 뒤 할 일
 
 function show(view) {
-  for (const v of ["photo", "work", "list", "recipes"]) $("view-" + v).hidden = v !== view;
+  for (const v of ["photo", "work", "list", "recipes", "name", "saved"]) $("view-" + v).hidden = v !== view;
+  if (["photo", "list", "recipes"].includes(view)) lastView = view;
+  $("open-saved").hidden = ["work", "name", "saved"].includes(view);
   scrollTo(0, 0);
   $("view-" + view).querySelector("h1").focus({ preventScroll: true });
 }
@@ -344,7 +390,8 @@ function itemList(items, className) {
 
 function recipeCard(recipe) {
   const needs = recipe.missing_ingredients;
-  const card = el("details");
+  const card = el("article");
+  const details = el("details");
   const head = el("summary");
   const meta = el("div", "", "meta");
   meta.append(el("span", "약 " + recipe.minutes + "분"), el("span", "", "toggle"));
@@ -358,8 +405,138 @@ function recipeCard(recipe) {
   const steps = el("ol");
   steps.append(...recipe.steps.map((step) => el("li", step)));
   body.append(el("h3", "만드는 순서"), steps);
-  card.append(head, body);
+  details.append(head, body);
+  card.append(details);
   return card;
+}
+
+function newRecipeCard(recipe) {
+  const card = recipeCard(recipe);
+  const box = el("div", "", "save");
+  const button = el("button", "저장하기");
+  const message = el("p");
+  button.type = "button";
+  message.setAttribute("role", "status");
+  button.onclick = () => saveRecipe(recipe, button, message);
+  box.append(button, message);
+  card.append(box);
+  return card;
+}
+
+function loadProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("fridge-profile"));
+    return saved?.id && saved.name ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function setProfile(next) {
+  if (next?.id !== profile?.id) {
+    // 이름이 바뀌면 화면의 레시피를 새 이름으로도 저장할 수 있게 한다.
+    for (const button of $("cards").querySelectorAll(".save button")) resetSave(button);
+  }
+  profile = next;
+  try {
+    if (next) localStorage.setItem("fridge-profile", JSON.stringify(next));
+    else localStorage.removeItem("fridge-profile");
+  } catch { /* 기억하지 못해도 이번에는 쓸 수 있다 */ }
+}
+
+// Supabase 표를 읽거나 저장한다. 실패하면 code가 붙은 오류를 던진다.
+async function table(path, row) {
+  const res = await fetch(TABLES_URL + path, {
+    method: row ? "POST" : "GET",
+    headers: { apikey: PUBLIC_KEY, "Content-Type": "application/json", Prefer: "return=representation" },
+    body: row && JSON.stringify(row),
+    signal: AbortSignal.timeout(20000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error("table request failed"), { code: data?.code });
+  return data;
+}
+
+// 있는 이름이면 그 프로필을, 처음 쓰는 이름이면 새 프로필을 돌려준다.
+async function openProfile(name) {
+  const find = () => table("profiles?select=id,name&name=eq." + encodeURIComponent(name));
+  const [found] = await find();
+  if (found) return found;
+  try {
+    const [made] = await table("profiles?select=id,name", { name });
+    return made;
+  } catch (error) {
+    if (error.code !== "23505") throw error; // 그 사이 누가 같은 이름을 만든 경우만 다시 찾는다
+    return (await find())[0];
+  }
+}
+
+function askName(next) {
+  afterName = next;
+  $("name-input").value = "";
+  $("name-hint").textContent = "";
+  show("name");
+  $("name-input").focus();
+}
+
+function resetSave(button) {
+  button.disabled = false;
+  button.className = "";
+  button.textContent = "저장하기";
+}
+
+async function saveRecipe(recipe, button, message) {
+  if (button.disabled) return;
+  if (!profile) {
+    askName(() => {
+      show("recipes");
+      button.scrollIntoView({ block: "center" });
+      saveRecipe(recipe, button, message);
+    });
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "저장하고 있어요";
+  message.textContent = "";
+  try {
+    const { title, summary, minutes, ingredients, missing_ingredients, steps } = recipe;
+    await table("recipes?select=id", { profile_id: profile.id, title, summary, minutes, ingredients, missing_ingredients, steps });
+    button.textContent = "저장됨";
+    button.className = "saved";
+    message.textContent = profile.name + " 이름으로 저장했어요.";
+  } catch (error) {
+    resetSave(button);
+    if (error.code === "23503") { // 기억한 프로필이 표에 없음
+      setProfile(null);
+      message.textContent = "이름을 다시 넣어 주세요. 저장하기를 누르면 돼요.";
+    } else {
+      message.textContent = "저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+    }
+  }
+}
+
+async function openSaved() {
+  if (!profile) {
+    askName(openSaved);
+    return;
+  }
+  const owner = profile;
+  $("saved-text").textContent = "불러오고 있어요.";
+  $("saved-cards").replaceChildren();
+  $("saved-empty").hidden = true;
+  $("saved-retry").hidden = true;
+  show("saved");
+  try {
+    const recipes = await table("recipes?select=title,summary,minutes,ingredients,missing_ingredients,steps&order=created_at.desc,id.desc&profile_id=eq." + owner.id);
+    if (owner !== profile) return; // 불러오는 사이 이름을 바꾼 경우
+    $("saved-text").textContent = owner.name + " 이름으로 저장한 레시피 " + recipes.length + "개";
+    $("saved-cards").replaceChildren(...recipes.map(recipeCard));
+    $("saved-empty").hidden = recipes.length > 0;
+  } catch {
+    if (owner !== profile) return;
+    $("saved-text").textContent = "불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.";
+    $("saved-retry").hidden = false;
+  }
 }
 
 async function suggestRecipes() {
@@ -374,7 +551,7 @@ async function suggestRecipes() {
     return;
   }
   $("recipes-text").textContent = "있는 재료: " + ingredients.join(", ");
-  $("cards").replaceChildren(...data.recipes.map(recipeCard));
+  $("cards").replaceChildren(...data.recipes.map(newRecipeCard));
   show("recipes");
 }
 
@@ -411,6 +588,35 @@ $("reset").onclick = () => {
   showPhotoError("");
   show("photo");
 };
+
+$("open-saved").onclick = openSaved;
+$("saved-retry").onclick = openSaved;
+$("saved-close").onclick = () => show(lastView);
+$("name-cancel").onclick = () => show(lastView);
+$("change-name").onclick = () => askName(openSaved);
+
+$("name-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = clean($("name-input").value);
+  if ($("name-submit").disabled) return;
+  if (!name) {
+    $("name-hint").textContent = "이름을 적어 주세요.";
+    return;
+  }
+  const next = afterName;
+  $("name-submit").disabled = true;
+  $("name-hint").textContent = "확인하고 있어요.";
+  try {
+    const found = await openProfile(name);
+    if ($("view-name").hidden || next !== afterName) return; // 그 사이 돌아가기를 누른 경우
+    setProfile(found);
+    next();
+  } catch {
+    $("name-hint").textContent = "이름을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+  } finally {
+    $("name-submit").disabled = false;
+  }
+});
 
 $("add").addEventListener("submit", (event) => {
   event.preventDefault();
